@@ -23,6 +23,7 @@ triggers:
 | `update_product` | 修改产品配置 |
 | `delete_product` | 删除产品 |
 | `get_current_user` | 获取当前用户身份 |
+| `renew_user_token` | 重新生成用户 API Token |
 
 ## 使用步骤
 
