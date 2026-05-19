@@ -20,6 +20,9 @@ triggers:
 | `list_products` | 查看当前用户的所有产品列表 |
 | `get_product` | 查看单个产品的详细信息 |
 | `create_product` | 创建新产品 |
+| `update_product` | 修改产品配置 |
+| `delete_product` | 删除产品 |
+| `get_current_user` | 获取当前用户身份 |
 
 ## 使用步骤
 

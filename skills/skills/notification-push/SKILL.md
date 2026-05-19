@@ -1,28 +1,27 @@
 ---
 name: notification-push
-description: 当用户需要发送通知或管理通知渠道时触发的 Skill
+description: 当用户想要在 GoodNewsRing 中创建、查看或测试通知渠道配置时触发
 triggers:
-  - 通知
-  - 推送
+  - 创建通知
+  - 配置通知
+  - 通知渠道
+  - 钉钉通知
+  - 飞书通知
+  - 企业微信通知
+  - webhook 通知
   - notification
-  - 钉钉
-  - 飞书
-  - 企业微信
-  - Telegram
-  - Slack
-  - Discord
-  - Server酱
+  - alert channel
 ---
 
 # 通知推送
 
-本 Skill 引导 Agent 使用 GoodNewsRing 通知相关工具。
+管理 GoodNewsRing 产品的通知渠道配置。
 
 ## 可用工具
 
 | 工具 | 用途 |
 |------|------|
-| `send_notification` | 发送通知到指定渠道 |
+| `create_notification` | 为产品创建通知渠道配置 |
 | `list_notifications` | 查看产品的通知渠道列表 |
 | `test_notification` | 测试通知渠道连通性 |
 
@@ -38,8 +37,15 @@ triggers:
 - serverchan (Server酱)
 - webhook
 
-## 使用步骤
+## 执行步骤
 
-1. 使用 `list_notifications` 查看产品已配置的通知渠道
-2. 使用 `send_notification` 发送通知到指定渠道
-3. 使用 `test_notification` 测试渠道连通性
+1. 使用 `list_notifications` 查看产品已有的通知渠道
+2. 使用 `create_notification` 创建新的通知渠道配置
+3. 使用 `test_notification` 测试新创建的通知渠道
+
+## 示例
+
+创建一个 Webhook 通知渠道：
+
+1. 调用 `create_notification`，参数：product_id="1", channel_type="webhook", name="部署通知", config='{"webhook_url":"https://example.com/hook"}'
+2. 调用 `test_notification`，参数：notification_id="返回的 ID"

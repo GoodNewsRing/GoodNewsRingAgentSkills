@@ -31,6 +31,36 @@ func registerMetricTools(s *server.MCPServer, client *APIClient) {
 		mcp.WithString("metric_id", mcp.Required(), mcp.Description("指标 ID（http_api pull 模式的指标）")),
 	)
 	s.AddTool(triggerPullTool, makeTriggerPullHandler(client))
+
+	createMetricTool := mcp.NewTool("create_metric",
+		mcp.WithDescription("在 GoodNewsRing 指定产品下创建新指标。指标类型包括：github_star, github_fork, github_watch, github_issue, github_pr, custom, http_api"),
+		mcp.WithString("product_id", mcp.Required(), mcp.Description("产品 ID")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("指标名称")),
+		mcp.WithString("type", mcp.Required(), mcp.Description("指标类型（github_star/github_fork/github_watch/github_issue/github_pr/custom/http_api）")),
+		mcp.WithString("description", mcp.Description("指标描述")),
+		mcp.WithString("unit", mcp.Description("指标单位（如 '个'、'次'）")),
+		mcp.WithString("config", mcp.Description("指标配置 JSON（如 GitHub 仓库 URL、HTTP API 地址等）")),
+		mcp.WithBoolean("enabled", mcp.Description("是否启用（默认 true）")),
+	)
+	s.AddTool(createMetricTool, makeCreateMetricHandler(client))
+
+	updateMetricTool := mcp.NewTool("update_metric",
+		mcp.WithDescription("修改 GoodNewsRing 中已有指标的配置"),
+		mcp.WithString("metric_id", mcp.Required(), mcp.Description("指标 ID")),
+		mcp.WithString("name", mcp.Description("指标名称")),
+		mcp.WithString("description", mcp.Description("指标描述")),
+		mcp.WithString("type", mcp.Description("指标类型")),
+		mcp.WithString("unit", mcp.Description("指标单位")),
+		mcp.WithString("config", mcp.Description("指标配置 JSON")),
+	)
+	s.AddTool(updateMetricTool, makeUpdateMetricHandler(client))
+
+	toggleMetricStatusTool := mcp.NewTool("toggle_metric_status",
+		mcp.WithDescription("启用或停用 GoodNewsRing 中的指标"),
+		mcp.WithString("metric_id", mcp.Required(), mcp.Description("指标 ID")),
+		mcp.WithBoolean("enabled", mcp.Required(), mcp.Description("true 启用 / false 停用")),
+	)
+	s.AddTool(toggleMetricStatusTool, makeToggleMetricStatusHandler(client))
 }
 
 func makeQueryMetricsHandler(client *APIClient) server.ToolHandlerFunc {
@@ -119,6 +149,103 @@ func makeTriggerPullHandler(client *APIClient) server.ToolHandlerFunc {
 			return mcp.NewToolResultError(fmt.Sprintf("触发 Pull 失败: %v", err)), nil
 		}
 		if status != 200 && status != 201 {
+			return mcp.NewToolResultError(fmt.Sprintf("API 返回错误 (status %d): %s", status, string(body))), nil
+		}
+		return mcp.NewToolResultText(string(body)), nil
+	}
+}
+func makeCreateMetricHandler(client *APIClient) server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		productID, err := request.RequireString("product_id")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		name, err := request.RequireString("name")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		metricType, err := request.RequireString("type")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+
+		payload := map[string]any{"name": name, "type": metricType}
+		if v := request.GetString("description", ""); v != "" {
+			payload["description"] = v
+		}
+		if v := request.GetString("unit", ""); v != "" {
+			payload["unit"] = v
+		}
+		if v := request.GetString("config", ""); v != "" {
+			payload["config"] = v
+		}
+		if v := request.GetBool("enabled", false); v {
+			payload["enabled"] = v
+		}
+
+		path := fmt.Sprintf("/api/products/%s/metrics", productID)
+		body, status, err := client.Post(path, payload)
+		if err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("创建指标失败: %v", err)), nil
+		}
+		if status != 200 && status != 201 {
+			return mcp.NewToolResultError(fmt.Sprintf("API 返回错误 (status %d): %s", status, string(body))), nil
+		}
+		return mcp.NewToolResultText(string(body)), nil
+	}
+}
+
+func makeUpdateMetricHandler(client *APIClient) server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		metricID, err := request.RequireString("metric_id")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+
+		payload := map[string]any{}
+		if v := request.GetString("name", ""); v != "" {
+			payload["name"] = v
+		}
+		if v := request.GetString("description", ""); v != "" {
+			payload["description"] = v
+		}
+		if v := request.GetString("type", ""); v != "" {
+			payload["type"] = v
+		}
+		if v := request.GetString("unit", ""); v != "" {
+			payload["unit"] = v
+		}
+		if v := request.GetString("config", ""); v != "" {
+			payload["config"] = v
+		}
+
+		path := fmt.Sprintf("/api/metrics/%s", metricID)
+		body, status, err := client.Put(path, payload)
+		if err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("更新指标失败: %v", err)), nil
+		}
+		if status != 200 {
+			return mcp.NewToolResultError(fmt.Sprintf("API 返回错误 (status %d): %s", status, string(body))), nil
+		}
+		return mcp.NewToolResultText(string(body)), nil
+	}
+}
+
+func makeToggleMetricStatusHandler(client *APIClient) server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		metricID, err := request.RequireString("metric_id")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		enabled := request.GetBool("enabled", false)
+
+		payload := map[string]any{"enabled": enabled}
+		path := fmt.Sprintf("/api/metrics/%s/status", metricID)
+		body, status, err := client.Patch(path, payload)
+		if err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("切换指标状态失败: %v", err)), nil
+		}
+		if status != 200 {
 			return mcp.NewToolResultError(fmt.Sprintf("API 返回错误 (status %d): %s", status, string(body))), nil
 		}
 		return mcp.NewToolResultText(string(body)), nil

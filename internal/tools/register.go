@@ -8,4 +8,6 @@ func RegisterAll(s *server.MCPServer, client *APIClient) {
 	registerGitHubTools(s, client)
 	registerProductTools(s, client)
 	registerScreenEventTools(s, client)
+	registerApiTokenTools(s, client)
+	registerAlertTools(s, client)
 }
