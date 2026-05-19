@@ -10,5 +10,9 @@ func RegisterAll(s *server.MCPServer, client *APIClient) {
 	registerScreenEventTools(s, client)
 	registerApiTokenTools(s, client)
 	registerAlertTools(s, client)
+	registerNotificationRecordTools(s, client)
 	registerTeamTools(s, client)
+	registerMessageTools(s, client)
+	registerDashboardTools(s, client)
+	registerScraperTools(s, client)
 }

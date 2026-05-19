@@ -61,6 +61,25 @@ func registerMetricTools(s *server.MCPServer, client *APIClient) {
 		mcp.WithBoolean("enabled", mcp.Required(), mcp.Description("true 启用 / false 停用")),
 	)
 	s.AddTool(toggleMetricStatusTool, makeToggleMetricStatusHandler(client))
+
+	deleteMetricTool := mcp.NewTool("delete_metric",
+		mcp.WithDescription("删除 GoodNewsRing 中的指标及其所有历史数据"),
+		mcp.WithString("metric_id", mcp.Required(), mcp.Description("指标 ID")),
+	)
+	s.AddTool(deleteMetricTool, makeDeleteMetricHandler(client))
+
+	syncGithubTool := mcp.NewTool("sync_github_metric",
+		mcp.WithDescription("手动触发 GitHub 类型指标的 GitHub 数据同步"),
+		mcp.WithString("metric_id", mcp.Required(), mcp.Description("GitHub 类型的指标 ID")),
+	)
+	s.AddTool(syncGithubTool, makeSyncGithubHandler(client))
+
+	getProductMetricsHistoryTool := mcp.NewTool("get_product_metrics_history",
+		mcp.WithDescription("查询 GoodNewsRing 中指定产品所有指标的历史数据"),
+		mcp.WithString("product_id", mcp.Required(), mcp.Description("产品 ID")),
+		mcp.WithNumber("days", mcp.Description("历史数据天数，默认 30")),
+	)
+	s.AddTool(getProductMetricsHistoryTool, makeGetProductMetricsHistoryHandler(client))
 }
 
 func makeQueryMetricsHandler(client *APIClient) server.ToolHandlerFunc {
@@ -244,6 +263,61 @@ func makeToggleMetricStatusHandler(client *APIClient) server.ToolHandlerFunc {
 		body, status, err := client.Patch(path, payload)
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("切换指标状态失败: %v", err)), nil
+		}
+		if status != 200 {
+			return mcp.NewToolResultError(fmt.Sprintf("API 返回错误 (status %d): %s", status, string(body))), nil
+		}
+		return mcp.NewToolResultText(string(body)), nil
+	}
+}
+
+func makeDeleteMetricHandler(client *APIClient) server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		metricID, err := request.RequireString("metric_id")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		path := fmt.Sprintf("/api/metrics/%s", metricID)
+		body, status, err := client.Delete(path)
+		if err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("删除指标失败: %v", err)), nil
+		}
+		if status != 200 {
+			return mcp.NewToolResultError(fmt.Sprintf("API 返回错误 (status %d): %s", status, string(body))), nil
+		}
+		return mcp.NewToolResultText(string(body)), nil
+	}
+}
+
+func makeSyncGithubHandler(client *APIClient) server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		metricID, err := request.RequireString("metric_id")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		path := fmt.Sprintf("/api/metrics/%s/sync-github", metricID)
+		body, status, err := client.Post(path, nil)
+		if err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("同步 GitHub 数据失败: %v", err)), nil
+		}
+		if status != 200 && status != 201 {
+			return mcp.NewToolResultError(fmt.Sprintf("API 返回错误 (status %d): %s", status, string(body))), nil
+		}
+		return mcp.NewToolResultText(string(body)), nil
+	}
+}
+
+func makeGetProductMetricsHistoryHandler(client *APIClient) server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		productID, err := request.RequireString("product_id")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		days := request.GetInt("days", 30)
+		path := fmt.Sprintf("/api/products/%s/metrics/history?days=%d", productID, days)
+		body, status, err := client.Get(path)
+		if err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("查询产品指标历史失败: %v", err)), nil
 		}
 		if status != 200 {
 			return mcp.NewToolResultError(fmt.Sprintf("API 返回错误 (status %d): %s", status, string(body))), nil

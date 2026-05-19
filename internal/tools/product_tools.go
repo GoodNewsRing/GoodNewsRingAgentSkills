@@ -47,6 +47,11 @@ func registerProductTools(s *server.MCPServer, client *APIClient) {
 		mcp.WithDescription("获取当前认证用户在 GoodNewsRing 中的身份信息和权限"),
 	)
 	s.AddTool(getCurrentUserTool, makeGetCurrentUserHandler(client))
+
+	renewUserTokenTool := mcp.NewTool("renew_user_token",
+		mcp.WithDescription("重新生成当前用户的 API Token"),
+	)
+	s.AddTool(renewUserTokenTool, makeRenewUserTokenHandler(client))
 }
 
 func makeListProductsHandler(client *APIClient) server.ToolHandlerFunc {
@@ -160,6 +165,19 @@ func makeGetCurrentUserHandler(client *APIClient) server.ToolHandlerFunc {
 		body, status, err := client.Get("/api/user")
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("获取用户信息失败: %v", err)), nil
+		}
+		if status != 200 {
+			return mcp.NewToolResultError(fmt.Sprintf("API 返回错误 (status %d): %s", status, string(body))), nil
+		}
+		return mcp.NewToolResultText(string(body)), nil
+	}
+}
+
+func makeRenewUserTokenHandler(client *APIClient) server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		body, status, err := client.Post("/api/user/renew-token", nil)
+		if err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("重新生成 Token 失败: %v", err)), nil
 		}
 		if status != 200 {
 			return mcp.NewToolResultError(fmt.Sprintf("API 返回错误 (status %d): %s", status, string(body))), nil
