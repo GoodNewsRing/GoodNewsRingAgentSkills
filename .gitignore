@@ -13,3 +13,20 @@
 # Environment
 .env
 .env.local
+
+# ===== 证书与私钥（开源仓库，绝不入库）=====
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+
+# ===== 本地部署/调试产物 =====
+server-url.txt
+logs/
+
+# 各环境的 .env 一律不入库（只保留 .env.example）
+.env.production
+.env.development
+.env.test
