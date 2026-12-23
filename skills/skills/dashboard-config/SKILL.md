@@ -62,6 +62,9 @@ triggers:
 | `height` | 否，默认 220 | 像素，140–600 |
 | `time_range` | 否，默认 30 | 历史天数，1–365，只对 line/area/heatmap 有效 |
 | `color` | 否 | `#RGB` 或 `#RRGGBB`，非法值会被忽略 |
+| `threshold_value` | 否 | 阈值；配合方向使用，**只在 stat / gauge 生效** |
+| `threshold_direction` | 否 | `above`（高于阈值报警）/ `below`（低于阈值报警） |
+| `threshold_color` | 否 | 越界时的警示色，非法值回落默认警示色 |
 | `order` | 否 | 越小越靠前；`configure_dashboard` 会按数组顺序自动补 |
 
 ### 选型参考
@@ -73,6 +76,23 @@ triggers:
 - `pie`：多指标份额对比，指标量纲最好一致
 - `heatmap`：多指标 × 时间的活跃度，数据稀疏时格子偏空
 - `events`：最近事件流，不需要指标
+
+### 用阈值表达「好坏」
+
+`stat` / `gauge` 可以带阈值：值越界就变色。这让 AI 能表达业务语义，用户不用自己判断。
+
+```json
+{"type": "stat",  "metric_ids": [18], "title": "退款率",  "span": 3,
+ "color": "#52c41a", "threshold_value": 5, "threshold_direction": "above", "threshold_color": "#cf1322"}
+{"type": "stat",  "metric_ids": [13], "title": "成功率",  "span": 3,
+ "color": "#52c41a", "threshold_value": 99, "threshold_direction": "below", "threshold_color": "#fa541c"}
+{"type": "gauge", "metric_ids": [13], "title": "成功率",  "span": 3,
+ "threshold_value": 99, "threshold_direction": "below", "threshold_color": "#fa541c"}
+```
+
+- 「越低越坏」用 `above`（超过 X 就出问题），如退款率、错误率
+- 「越高越好」用 `below`（跌破 X 就出问题），如成功率、可用率
+- 其它图表类型设了阈值不生效，`validate` 会提示
 
 ### 布局惯例
 

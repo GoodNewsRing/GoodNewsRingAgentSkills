@@ -66,6 +66,9 @@ func registerDashboardTools(s *server.MCPServer, client *APIClient) {
 		mcp.WithNumber("height", mcp.Description("高度像素（默认 240）")),
 		mcp.WithNumber("time_range", mcp.Description("历史天数（line/area/heatmap 用，默认 30）")),
 		mcp.WithString("color", mcp.Description("主题色，#rrggbb，留空按类型自动配色")),
+		mcp.WithNumber("threshold_value", mcp.Description("阈值，配合 threshold_direction（只在 stat/gauge 生效）")),
+		mcp.WithString("threshold_direction", mcp.Description("阈值方向：above（高于时报警）/ below（低于时报警）")),
+		mcp.WithString("threshold_color", mcp.Description("越界时的警示色，#rrggbb")),
 	)
 	s.AddTool(addWidgetTool, makeAddWidgetHandler(client))
 
@@ -80,6 +83,9 @@ func registerDashboardTools(s *server.MCPServer, client *APIClient) {
 		mcp.WithNumber("time_range", mcp.Description("历史天数")),
 		mcp.WithString("color", mcp.Description("主题色，#rrggbb")),
 		mcp.WithNumber("order", mcp.Description("排序值，越小越靠前")),
+		mcp.WithNumber("threshold_value", mcp.Description("阈值（只在 stat/gauge 生效）")),
+		mcp.WithString("threshold_direction", mcp.Description("阈值方向：above / below")),
+		mcp.WithString("threshold_color", mcp.Description("越界时的警示色，#rrggbb")),
 	)
 	s.AddTool(updateWidgetTool, makeUpdateWidgetHandler(client))
 
@@ -92,7 +98,8 @@ func registerDashboardTools(s *server.MCPServer, client *APIClient) {
 	configureDashboardTool := mcp.NewTool("configure_dashboard",
 		mcp.WithDescription(
 			"一次性配置整套首页看板（推荐 AI 用这个）：传 widgets 数组，可先 clear 清空再重建。"+
-				"每项字段：type(必填)、metric_ids(数字数组)、title、span、height、time_range、color。",
+				"每项字段：type(必填)、metric_ids(数字数组)、title、span、height、time_range、color、"+
+				"threshold_value/threshold_direction(above|below)/threshold_color（仅 stat/gauge）。",
 		),
 		mcp.WithString("widgets", mcp.Required(), mcp.Description("卡片数组的 JSON，例如 [{\"type\":\"stat\",\"metric_ids\":[12],\"title\":\"今日调用量\",\"span\":3}]")),
 		mcp.WithBoolean("clear", mcp.Description("是否先清空现有卡片再建（默认 false，追加）")),
@@ -321,15 +328,29 @@ func buildWidgetPayload(request mcp.CallToolRequest, requireType bool) (map[stri
 	if title, err := request.RequireString("title"); err == nil {
 		payload["title"] = title
 	}
+	// MCP 客户端把数字参数传成 float64 或字符串两种都有，统一转 int，
+	// 否则字符串 "3" 会被静默忽略、落成后端默认值（实测踩到）。
 	for _, key := range []string{"span", "height", "time_range", "order"} {
 		if v, ok := request.GetArguments()[key]; ok {
-			if num, ok := v.(float64); ok {
-				payload[key] = int(num)
+			if n, ok := toInt(v); ok {
+				payload[key] = n
 			}
 		}
 	}
 	if color, err := request.RequireString("color"); err == nil {
 		payload["color"] = color
+	}
+	// 阈值：数值字段走 GetArguments，方向与颜色是字符串
+	if v, ok := request.GetArguments()["threshold_value"]; ok {
+		if num, ok := toFloat(v); ok {
+			payload["threshold_value"] = num
+		}
+	}
+	if dir, err := request.RequireString("threshold_direction"); err == nil {
+		payload["threshold_direction"] = dir
+	}
+	if tc, err := request.RequireString("threshold_color"); err == nil {
+		payload["threshold_color"] = tc
 	}
 	return payload, nil
 }
@@ -484,4 +505,41 @@ func makeValidateWidgetsHandler(client *APIClient) server.ToolHandlerFunc {
 		}
 		return mcp.NewToolResultText(string(body)), nil
 	}
+}
+
+// toInt 兼容 MCP 客户端把数字传成 float64 / json.Number（字符串形式）的情况。
+func toInt(v any) (int, bool) {
+	switch n := v.(type) {
+	case float64:
+		return int(n), true
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	case json.Number:
+		i, err := n.Int64()
+		return int(i), err == nil
+	case string:
+		i, err := strconv.Atoi(strings.TrimSpace(n))
+		return i, err == nil
+	}
+	return 0, false
+}
+
+func toFloat(v any) (float64, bool) {
+	switch n := v.(type) {
+	case float64:
+		return n, true
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	case json.Number:
+		f, err := n.Float64()
+		return f, err == nil
+	case string:
+		f, err := strconv.ParseFloat(strings.TrimSpace(n), 64)
+		return f, err == nil
+	}
+	return 0, false
 }
